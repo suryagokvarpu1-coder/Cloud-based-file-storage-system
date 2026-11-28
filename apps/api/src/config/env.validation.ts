@@ -60,16 +60,16 @@ export const envValidationSchema = Joi.object({
   AWS_S3_FORCE_PATH_STYLE: Joi.boolean().default(false),
 
   // ─── Redis / Queue ────────────────────────────────────────────────────────────
-  REDIS_URL: Joi.string().optional().description('Redis connection URL (optional — in-process fallback used if absent)'),
+  REDIS_URL: Joi.string().allow('').optional().description('Redis connection URL (optional — in-process fallback used if absent)'),
   QUEUE_CONCURRENCY: Joi.number().integer().min(1).default(5),
 
   // ─── Email / SMTP ─────────────────────────────────────────────────────────────
-  SMTP_HOST: Joi.string().optional(),
+  SMTP_HOST: Joi.string().allow('').optional(),
   SMTP_PORT: Joi.number().integer().default(587),
   SMTP_SECURE: Joi.boolean().default(false),
-  SMTP_USER: Joi.string().optional(),
-  SMTP_PASS: Joi.string().optional(),
-  EMAIL_FROM: Joi.string().email().default('noreply@cedarvault.local'),
+  SMTP_USER: Joi.string().allow('').optional(),
+  SMTP_PASS: Joi.string().allow('').optional(),
+  EMAIL_FROM: Joi.string().allow('').optional().default('noreply@cedarvault.local'),
 
   // ─── Throttle / Rate Limiting ─────────────────────────────────────────────────
   THROTTLE_TTL_SECONDS: Joi.number().integer().min(1).default(60),
@@ -85,12 +85,12 @@ export const envValidationSchema = Joi.object({
 
   // ─── Security ──────────────────────────────────────────────────────────────────
   BCRYPT_ROUNDS: Joi.number().integer().min(10).max(14).default(12),
-  SESSION_SECRET: Joi.string().min(32).optional(),
+  SESSION_SECRET: Joi.string().min(32).allow('').optional(),
 
   // ─── Misc / Optional ──────────────────────────────────────────────────────────
   SWAGGER_ENABLED: Joi.boolean().default(true),
   LOG_LEVEL: Joi.string().valid('error', 'warn', 'log', 'verbose', 'debug').default('log'),
-  SENTRY_DSN: Joi.string().uri().optional(),
+  SENTRY_DSN: Joi.string().uri().allow('').optional(),
 })
   // Strip unknown vars rather than throw — allows arbitrary host env vars
   .options({ allowUnknown: true, abortEarly: false });

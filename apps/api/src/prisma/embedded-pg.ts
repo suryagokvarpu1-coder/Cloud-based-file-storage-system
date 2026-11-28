@@ -34,7 +34,12 @@ export async function startEmbeddedPostgres(options?: {
       `SELECT EXISTS (SELECT FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'Role') AS exists;`,
     );
     if (!tableCheck.rows[0]?.exists) {
-      const apiRoot = path.resolve(__dirname, '..', '..');
+      const candidates = [
+        process.cwd(),
+        path.resolve(__dirname, '..', '..'),
+        path.resolve(__dirname, '..', '..', '..'),
+      ];
+      const apiRoot = candidates.find((dir) => fs.existsSync(path.join(dir, 'prisma', 'schema.prisma'))) ?? process.cwd();
       const sql = execSync(
         'npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script',
         { cwd: apiRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
