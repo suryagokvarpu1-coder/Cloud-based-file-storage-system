@@ -1,0 +1,374 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum RoleName {
+  SUPER_ADMIN
+  ADMIN
+  STANDARD_USER
+}
+
+enum FileCategory {
+  DOCUMENT
+  IMAGE
+  VIDEO
+  AUDIO
+  PDF
+  ARCHIVE
+  SPREADSHEET
+  PRESENTATION
+  OTHER
+}
+
+enum ScanStatus {
+  PENDING
+  CLEAN
+  FLAGGED
+}
+
+enum ShareLinkPermission {
+  VIEW
+  DOWNLOAD
+  EDIT
+}
+
+enum ResourceRole {
+  VIEWER
+  EDITOR
+  OWNER
+}
+
+enum UploadSessionStatus {
+  INITIATED
+  IN_PROGRESS
+  COMPLETED
+  ABORTED
+  EXPIRED
+}
+
+model Role {
+  id          String           @id @default(uuid())
+  name        RoleName         @unique
+  description String?
+  createdAt   DateTime         @default(now())
+  users       User[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String           @id @default(uuid())
+  code        String           @unique
+  description String?
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model User {
+  id                   String    @id @default(uuid())
+  email                String    @unique
+  passwordHash         String
+  name                 String
+  avatarKey            String?
+  emailVerified        Boolean   @default(false)
+  emailVerifyToken     String?
+  passwordResetToken   String?
+  passwordResetExpires DateTime?
+  status               UserStatus @default(ACTIVE)
+  roleId               String
+  role                 Role      @relation(fields: [roleId], references: [id])
+  failedLoginAttempts  Int       @default(0)
+  lockedUntil          DateTime?
+  lastLoginAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  deletedAt            DateTime?
+
+  quota              StorageQuota?
+  sessions           UserSession[]
+  folders            Folder[]
+  files              File[]
+  fileVersions       FileVersion[]
+  sharedLinks        SharedLink[]
+  filePermissions    FilePermission[]   @relation("FilePermUser")
+  grantedFilePerms   FilePermission[]   @relation("FilePermGrantor")
+  folderPermissions  FolderPermission[] @relation("FolderPermUser")
+  grantedFolderPerms FolderPermission[] @relation("FolderPermGrantor")
+  favorites          Favorite[]
+  comments           FileComment[]
+  uploadSessions     UploadSession[]
+  notifications      Notification[]
+  activityLogs       ActivityLog[]
+
+  @@index([email])
+  @@index([status])
+  @@index([roleId])
+}
+
+model StorageQuota {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  limitBytes          BigInt   @default(5368709120) // 5 GB default
+  usedBytes           BigInt   @default(0)
+  warningThresholdPct Int      @default(85)
+  updatedAt           DateTime @updatedAt
+}
+
+model UserSession {
+  id               String    @id @default(uuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHash String
+  userAgent        String?
+  ipAddress        String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Folder {
+  id        String    @id @default(uuid())
+  name      String
+  ownerId   String
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Folder?   @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Folder[]  @relation("FolderHierarchy")
+  path      String    @default("/")
+  isStarred Boolean   @default(false)
+  isTrashed Boolean   @default(false)
+  trashedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  files          File[]
+  sharedLinks    SharedLink[]
+  permissions    FolderPermission[]
+  favorites      Favorite[]
+  uploadSessions UploadSession[]
+
+  @@unique([ownerId, parentId, name, isTrashed])
+  @@index([ownerId, parentId, isTrashed])
+  @@index([path])
+}
+
+model File {
+  id             String       @id @default(uuid())
+  name           String
+  originalName   String
+  mimeType       String
+  category       FileCategory @default(OTHER)
+  sizeBytes      BigInt
+  checksumSha256 String
+  storageKey     String       @unique
+  storageBucket  String       @default("cedarvault-objects")
+  encryptionIv   String?
+  ownerId        String
+  owner          User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  folderId       String?
+  folder         Folder?      @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  currentVersion Int          @default(1)
+  isStarred      Boolean      @default(false)
+  isTrashed      Boolean      @default(false)
+  trashedAt      DateTime?
+  scanStatus     ScanStatus   @default(PENDING)
+  scanReport     String?
+  tags           String[]     @default([])
+  lastAccessedAt DateTime?
+  isReported     Boolean      @default(false)
+  reportReason   String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  versions    FileVersion[]
+  sharedLinks SharedLink[]
+  permissions FilePermission[]
+  favorites   Favorite[]
+  comments    FileComment[]
+
+  @@index([ownerId, folderId, isTrashed])
+  @@index([ownerId, category, isTrashed])
+  @@index([checksumSha256])
+  @@index([name])
+  @@index([isReported])
+  @@index([createdAt])
+}
+
+model FileVersion {
+  id             String   @id @default(uuid())
+  fileId         String
+  file           File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  versionNumber  Int
+  storageKey     String
+  sizeBytes      BigInt
+  checksumSha256 String
+  uploadedById   String
+  uploadedBy     User     @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  comment        String?
+  createdAt      DateTime @default(now())
+
+  @@unique([fileId, versionNumber])
+  @@index([fileId])
+}
+
+model SharedLink {
+  id             String              @id @default(uuid())
+  token          String              @unique
+  fileId         String?
+  file           File?               @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  folderId       String?
+  folder         Folder?             @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  createdById    String
+  createdBy      User                @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  permission     ShareLinkPermission @default(VIEW)
+  passwordHash   String?
+  isPublic       Boolean             @default(true)
+  expiresAt      DateTime?
+  maxDownloads   Int?
+  downloadCount  Int                 @default(0)
+  accessCount    Int                 @default(0)
+  isRevoked      Boolean             @default(false)
+  lastAccessedAt DateTime?
+  createdAt      DateTime            @default(now())
+
+  @@index([token])
+  @@index([fileId])
+  @@index([folderId])
+  @@index([createdById])
+}
+
+model FilePermission {
+  id          String       @id @default(uuid())
+  fileId      String
+  file        File         @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User         @relation("FilePermUser", fields: [userId], references: [id], onDelete: Cascade)
+  grantedById String
+  grantedBy   User         @relation("FilePermGrantor", fields: [grantedById], references: [id], onDelete: Cascade)
+  role        ResourceRole @default(VIEWER)
+  createdAt   DateTime     @default(now())
+
+  @@unique([fileId, userId])
+  @@index([userId])
+}
+
+model FolderPermission {
+  id          String       @id @default(uuid())
+  folderId    String
+  folder      Folder       @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User         @relation("FolderPermUser", fields: [userId], references: [id], onDelete: Cascade)
+  grantedById String
+  grantedBy   User         @relation("FolderPermGrantor", fields: [grantedById], references: [id], onDelete: Cascade)
+  role        ResourceRole @default(VIEWER)
+  createdAt   DateTime     @default(now())
+
+  @@unique([folderId, userId])
+  @@index([userId])
+}
+
+model Favorite {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileId    String?
+  file      File?    @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  folderId  String?
+  folder    Folder?  @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, fileId])
+  @@unique([userId, folderId])
+  @@index([userId])
+}
+
+model FileComment {
+  id        String   @id @default(uuid())
+  fileId    String
+  file      File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([fileId, createdAt])
+}
+
+model UploadSession {
+  id              String              @id @default(uuid())
+  idempotencyKey  String?             @unique
+  userId          String
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folderId        String?
+  folder          Folder?             @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  fileName        String
+  mimeType        String
+  totalSizeBytes  BigInt
+  chunkSizeBytes  Int
+  totalChunks     Int
+  uploadedChunks  Int[]               @default([])
+  storageUploadId String?
+  storageKey      String
+  status          UploadSessionStatus @default(INITIATED)
+  expiresAt       DateTime
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([userId, status])
+  @@index([expiresAt])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead, createdAt])
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String?
+  targetId   String?
+  targetName String?
+  ipAddress  String?
+  userAgent  String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId])
+}

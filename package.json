@@ -1,0 +1,20 @@
+{
+  "name": "cedarvault",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CedarVault - Production-grade Cloud-Based File Storage System",
+  "scripts": {
+    "dev:api": "pnpm --filter @cedarvault/api start:dev",
+    "dev:web": "pnpm --filter @cedarvault/web dev",
+    "build": "pnpm --filter @cedarvault/api build && pnpm --filter @cedarvault/web build",
+    "test:api": "pnpm --filter @cedarvault/api test",
+    "test:api:e2e": "pnpm --filter @cedarvault/api test:e2e",
+    "lint": "pnpm --filter @cedarvault/api lint && pnpm --filter @cedarvault/web lint",
+    "db:migrate": "pnpm --filter @cedarvault/api prisma:migrate",
+    "db:seed": "pnpm --filter @cedarvault/api prisma:seed"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}
