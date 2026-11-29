@@ -11,7 +11,6 @@ import {
   Trash2,
   Settings,
   Shield,
-  Leaf,
   Search,
   Bell,
   Sun,
@@ -20,6 +19,7 @@ import {
   Menu,
   X,
 } from 'lucide-react';
+import { CedarVaultLogo, CedarVaultMark } from '@/components/CedarVaultLogo';
 import { AuthScreen } from '@/components/AuthScreen';
 import { DashboardView } from '@/components/DashboardView';
 import { DriveView } from '@/components/DriveView';
@@ -64,12 +64,7 @@ export default function HomePage() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div
-            className="h-10 w-10 rounded-xl flex items-center justify-center text-white animate-pulse"
-            style={{ backgroundColor: 'var(--accent-primary)' }}
-          >
-            <Leaf className="h-5 w-5" />
-          </div>
+          <CedarVaultMark size={44} animated className="shadow-sm rounded-xl" />
           <p className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
             Loading CedarVault...
           </p>
@@ -104,20 +99,7 @@ export default function HomePage() {
     <div className="flex flex-col h-full justify-between p-4">
       <div className="space-y-6">
         <div className="flex items-center justify-between px-2">
-          <div className="flex items-center gap-2.5">
-            <div
-              className="h-9 w-9 rounded-xl flex items-center justify-center text-white shadow-xs"
-              style={{ backgroundColor: 'var(--accent-primary)' }}
-            >
-              <Leaf className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="font-bold text-base tracking-tight leading-none">CedarVault</div>
-              <div className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                Cloud Storage
-              </div>
-            </div>
-          </div>
+          <CedarVaultLogo size="sm" subtitle="Cloud Storage" />
           <button onClick={() => setMobileMenuOpen(false)} className="lg:hidden p-1">
             <X className="h-5 w-5" />
           </button>

@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Leaf, Lock, Download, Eye, FileText, Folder as FolderIcon } from 'lucide-react';
+import { Lock, Download, Eye, FileText, Folder as FolderIcon } from 'lucide-react';
+import { CedarVaultLogo } from '@/components/CedarVaultLogo';
 import { apiFetch, formatBytes } from '@/lib/api';
 
 export default function PublicSharePage() {
@@ -46,20 +47,11 @@ export default function PublicSharePage() {
         className="w-full max-w-lg rounded-2xl border p-8 space-y-6 shadow-sm"
         style={{ backgroundColor: 'var(--bg-surface)' }}
       >
-        <div className="flex items-center gap-2.5">
-          <div
-            className="h-9 w-9 rounded-xl flex items-center justify-center text-white"
-            style={{ backgroundColor: 'var(--accent-primary)' }}
-          >
-            <Leaf className="h-4 w-4" />
-          </div>
-          <div>
-            <div className="font-bold text-base">CedarVault Shared Resource</div>
-            <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              Secure End-to-End Signed Access
-            </div>
-          </div>
-        </div>
+        <CedarVaultLogo
+          size="sm"
+          title="CedarVault Shared Resource"
+          subtitle="Secure End-to-End Signed Access"
+        />
 
         {error && (
           <div

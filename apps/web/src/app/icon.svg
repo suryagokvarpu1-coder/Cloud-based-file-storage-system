@@ -1,0 +1,14 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="cedarCloudGrad" x1="10" y1="14" x2="54" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#278259" />
+      <stop offset="100%" stop-color="#195a3d" />
+    </linearGradient>
+    <mask id="cedarDocCutout">
+      <rect width="64" height="64" fill="white" />
+      <path d="M24 25.5C24 24.1193 25.1193 23 26.5 23H34.5L41 29.5V43.5C41 44.8807 39.8807 46 38.5 46H26.5C25.1193 46 24 44.8807 24 43.5V25.5Z" fill="black" />
+    </mask>
+  </defs>
+  <path d="M19.5 50H46C52.6274 50 58 44.6274 58 38C58 32.0235 53.6305 27.0685 47.912 26.1506C46.0772 18.6135 39.2869 13 31.2 13C21.7007 13 14 20.7007 14 30.2C14 30.7279 14.0238 31.2503 14.0703 31.7662C9.48324 33.0402 6 37.2469 6 42.25C6 46.5302 9.46979 50 13.75 50H19.5Z" fill="url(#cedarCloudGrad)" mask="url(#cedarDocCutout)" />
+  <path d="M34.5 23V27.5C34.5 28.6046 35.3954 29.5 36.5 29.5H41L34.5 23Z" fill="#d96b27" />
+</svg>

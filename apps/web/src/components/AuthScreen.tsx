@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ShieldCheck, Leaf, ArrowRight, Lock, Mail, User as UserIcon, Sun, Moon } from 'lucide-react';
+import { ShieldCheck, ArrowRight, Lock, Mail, User as UserIcon, Sun, Moon } from 'lucide-react';
+import { CedarVaultLogo } from '@/components/CedarVaultLogo';
 import { useAuth } from '@/context/auth-context';
 import { useTheme } from '@/context/theme-context';
 import { useToast } from '@/context/toast-context';
@@ -78,20 +79,7 @@ export function AuthScreen() {
         style={{ backgroundColor: 'var(--bg-subtle)' }}
       >
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div
-              className="h-10 w-10 rounded-xl flex items-center justify-center text-white shadow-sm"
-              style={{ backgroundColor: 'var(--accent-primary)' }}
-            >
-              <Leaf className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="font-bold text-lg tracking-tight">CedarVault</span>
-              <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Encrypted Cloud Workspace
-              </span>
-            </div>
-          </div>
+          <CedarVaultLogo size="md" subtitle="Encrypted Cloud Workspace" />
           <button
             onClick={toggleTheme}
             className="p-2 rounded-lg border hover:opacity-80 transition-opacity"
