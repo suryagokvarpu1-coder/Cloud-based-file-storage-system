@@ -67,7 +67,7 @@ export function AuthScreen() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row">
+    <div className="flex-1 flex flex-col lg:flex-row">
       {/* Left Brand Panel */}
       <div
         className="lg:w-5/12 p-8 lg:p-14 flex flex-col justify-between border-b lg:border-b-0 lg:border-r"

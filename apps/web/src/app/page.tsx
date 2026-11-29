@@ -153,7 +153,7 @@ export default function HomePage() {
   );
 
   return (
-    <div className="min-h-screen flex">
+    <div className="flex-1 flex">
       {/* Desktop Sidebar */}
       <aside
         className="hidden lg:block w-64 shrink-0 border-r sticky top-0 h-screen"
