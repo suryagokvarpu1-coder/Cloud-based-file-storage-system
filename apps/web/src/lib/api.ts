@@ -1,10 +1,33 @@
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (typeof window !== 'undefined' && window.location.hostname.includes('firebaseapp.com')
-    ? 'https://cedarvault-api.loca.lt/api/v1'
-    : typeof window !== 'undefined' && window.location.hostname.includes('web.app')
-      ? 'https://cedarvault-api.loca.lt/api/v1'
-      : 'http://localhost:4000/api/v1');
+// Runtime API base URL — resolved once on first use.
+// On Firebase Hosting: fetched from /api-config.json (update that file + redeploy to change tunnel URL, no rebuild needed).
+// Locally: always http://localhost:4000/api/v1
+let _apiBase: string | null = null;
+let _apiBasePromise: Promise<string> | null = null;
+
+function isFirebaseHosting(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.hostname.includes('web.app') || window.location.hostname.includes('firebaseapp.com');
+}
+
+async function resolveApiBase(): Promise<string> {
+  if (_apiBase) return _apiBase;
+  if (_apiBasePromise) return _apiBasePromise;
+  _apiBasePromise = (async () => {
+    if (process.env.NEXT_PUBLIC_API_URL) {
+      return (_apiBase = process.env.NEXT_PUBLIC_API_URL);
+    }
+    if (isFirebaseHosting()) {
+      try {
+        const cfg = await fetch('/api-config.json', { cache: 'no-store' }).then((r) => r.json());
+        if (cfg?.apiBaseUrl) return (_apiBase = cfg.apiBaseUrl);
+      } catch {
+        // fall through to default
+      }
+    }
+    return (_apiBase = 'http://localhost:4000/api/v1');
+  })();
+  return _apiBasePromise;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -53,9 +76,10 @@ async function tryRefresh(): Promise<boolean> {
   const refresh = getRefreshToken();
   if (!refresh) return false;
   try {
-    const res = await fetch(`${API_BASE}/auth/refresh`, {
+    const base = await resolveApiBase();
+    const res = await fetch(`${base}/auth/refresh`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'bypass-tunnel-reminder': 'true' },
       credentials: 'include',
       body: JSON.stringify({ refreshToken: refresh }),
     });
@@ -79,6 +103,7 @@ export async function apiFetch<T = any>(
   options: RequestInit = {},
   retry = true,
 ): Promise<T> {
+  const base = await resolveApiBase();
   const token = getAccessToken();
   const headers = new Headers(options.headers || {});
   headers.set('bypass-tunnel-reminder', 'true');
@@ -87,7 +112,7 @@ export async function apiFetch<T = any>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${base}${path}`, {
     ...options,
     headers,
     credentials: 'include',
@@ -158,9 +183,10 @@ export async function uploadFilesWithProgress(
   }
 
   // Standard XHR upload for real progress events on multi-file batches
-  return new Promise((resolve, reject) => {
+  return new Promise(async (resolve, reject) => {
+    const base = await resolveApiBase();
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `${API_BASE}/files/upload`);
+    xhr.open('POST', `${base}/files/upload`);
     const token = getAccessToken();
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.withCredentials = true;

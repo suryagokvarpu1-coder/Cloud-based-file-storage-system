@@ -60,12 +60,15 @@ async function bootstrap() {
   app.use(compression());
   app.use(cookieParser(process.env.COOKIE_SECRET || 'dev-cookie-secret'));
 
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+  const corsRaw = [process.env.CORS_ORIGINS, process.env.FRONTEND_URL || 'http://localhost:3000']
+    .filter(Boolean)
+    .join(',');
+  const allowedOrigins = Array.from(new Set(corsRaw.split(',').map((s) => s.trim()).filter(Boolean)));
   app.enableCors({
-    origin: frontendUrl.split(',').map((s) => s.trim()),
+    origin: allowedOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Idempotency-Key'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Idempotency-Key', 'bypass-tunnel-reminder'],
   });
 
   app.useGlobalPipes(
