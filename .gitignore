@@ -18,7 +18,9 @@ out/
 # ── Uploaded / generated files ─────────────────────────────────────────────────
 uploads/
 uploads-test/
-storage/
+/storage/
+/apps/api/storage/
+.firebase/
 
 # ── Logs ───────────────────────────────────────────────────────────────────────
 *.log
