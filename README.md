@@ -12,6 +12,17 @@
 [![Next.js](https://img.shields.io/badge/Next.js-15-black)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)](https://typescriptlang.org)
 [![pnpm](https://img.shields.io/badge/pnpm-workspace-orange)](https://pnpm.io)
+[![Firebase Hosting](https://img.shields.io/badge/Live%20Demo-Firebase-orange?logo=firebase)](https://cedarvault-df794.web.app)
+
+### 🚀 [**Live Demo → cedarvault-df794.web.app**](https://cedarvault-df794.web.app)
+
+> Try it instantly with the demo accounts below — no sign-up needed.
+
+| Role | Email | Password |
+|---|---|---|
+| 👤 Standard User | `demo@cedarvault.io` | `CedarUser!2026` |
+| 🛡️ Admin | `admin@cedarvault.io` | `CedarAdmin!2026` |
+| 👑 Super Admin | `superadmin@cedarvault.io` | `CedarSuper!2026` |
 
 </div>
 
@@ -918,5 +929,8 @@ SOFTWARE.
 <div align="center">
 
 Made with 🌲 by the CedarVault team
+
+**🌐 Live Site:** [cedarvault-df794.web.app](https://cedarvault-df794.web.app) &nbsp;|&nbsp;
+**📦 GitHub:** [Cloud-based-file-storage-system](https://github.com/suryagokvarpu1-coder/Cloud-based-file-storage-system)
 
 </div>
