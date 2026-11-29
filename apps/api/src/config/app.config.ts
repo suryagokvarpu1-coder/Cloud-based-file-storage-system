@@ -47,7 +47,7 @@ export interface JwtConfig {
 }
 
 export interface StorageConfig {
-  driver: 'local' | 's3' | 'r2';
+  driver: 'local' | 's3' | 'r2' | 'firebase';
   localDir: string;
   encryptionKey: string;
   // S3 / R2
@@ -57,6 +57,13 @@ export interface StorageConfig {
   awsS3Bucket?: string;
   awsS3Endpoint?: string;
   awsS3ForcePathStyle: boolean;
+}
+
+export interface FirebaseConfig {
+  projectId?: string;
+  clientEmail?: string;
+  privateKey?: string;
+  storageBucket?: string;
 }
 
 export interface MailConfig {
@@ -177,5 +184,15 @@ export const queueConfig = registerAs(
   (): QueueConfig => ({
     redisUrl: process.env.REDIS_URL,
     concurrency: parseInt(process.env.QUEUE_CONCURRENCY ?? '5', 10),
+  }),
+);
+
+export const firebaseConfig = registerAs(
+  'firebase',
+  (): FirebaseConfig => ({
+    projectId: process.env.FIREBASE_PROJECT_ID,
+    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+    privateKey: process.env.FIREBASE_PRIVATE_KEY,
+    storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
   }),
 );

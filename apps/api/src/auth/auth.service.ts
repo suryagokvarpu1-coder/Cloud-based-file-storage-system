@@ -11,8 +11,10 @@ import { RoleName, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { AuditService } from '../audit/audit.module';
+import { FirebaseAdminService } from '../firebase/firebase.module';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  FirebaseAuthDto,
   ForgotPasswordDto,
   LoginDto,
   RegisterDto,
@@ -36,6 +38,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
+    private readonly firebaseAdmin: FirebaseAdminService,
   ) {
     this.accessSecret = this.config.get<string>('JWT_ACCESS_SECRET') || 'dev-access-secret-change-me';
     this.refreshSecret = this.config.get<string>('JWT_REFRESH_SECRET') || 'dev-refresh-secret-change-me';
@@ -384,6 +387,87 @@ export class AuthService {
     });
 
     return { reset: true };
+  }
+
+  async loginWithFirebase(dto: FirebaseAuthDto, meta: RequestMeta) {
+    const decoded = await this.firebaseAdmin.verifyIdToken(dto.idToken);
+    if (!decoded.email) {
+      throw new BadRequestException('Firebase account does not include an email address');
+    }
+    const normalizedEmail = decoded.email.trim().toLowerCase();
+
+    let user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      include: { role: true, quota: true },
+    });
+
+    if (!user) {
+      const standardRole = await this.prisma.role.findUnique({
+        where: { name: RoleName.STANDARD_USER },
+      });
+      if (!standardRole) {
+        throw new BadRequestException('Default role not configured; run database seed');
+      }
+
+      const randomPasswordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
+      const defaultQuota = BigInt(this.config.get<string>('DEFAULT_STORAGE_QUOTA_BYTES') || '5368709120');
+
+      user = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            email: normalizedEmail,
+            name: decoded.name?.trim() || normalizedEmail.split('@')[0],
+            passwordHash: randomPasswordHash,
+            emailVerified: Boolean(decoded.email_verified),
+            status: UserStatus.ACTIVE,
+            roleId: standardRole.id,
+            quota: {
+              create: {
+                limitBytes: defaultQuota,
+                usedBytes: BigInt(0),
+                warningThresholdPct: 85,
+              },
+            },
+          },
+          include: { role: true, quota: true },
+        });
+
+        await tx.folder.create({
+          data: {
+            name: 'Documents',
+            ownerId: created.id,
+            path: '/Documents',
+          },
+        });
+
+        return created;
+      });
+    }
+
+    if (user.deletedAt || user.status !== UserStatus.ACTIVE) {
+      throw new ForbiddenException(`Account is ${user.status.toLowerCase()}`);
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date(), emailVerified: user.emailVerified || Boolean(decoded.email_verified) },
+    });
+
+    await this.audit.log({
+      userId: user.id,
+      action: 'USER_LOGIN_FIREBASE',
+      targetType: 'USER',
+      targetId: user.id,
+      targetName: user.email,
+      ipAddress: meta.ip,
+      userAgent: meta.userAgent,
+    });
+
+    const tokens = await this.issueSessionTokens(user.id, user.email, user.role.name, meta);
+    return {
+      user: this.sanitizeUser(user),
+      ...tokens,
+    };
   }
 
   private async issueSessionTokens(

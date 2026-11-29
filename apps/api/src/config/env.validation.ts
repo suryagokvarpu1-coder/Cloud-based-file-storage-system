@@ -35,9 +35,15 @@ export const envValidationSchema = Joi.object({
   SIGNED_URL_TTL_SECONDS: Joi.number().integer().min(60).default(900),
 
   // ─── Storage ─────────────────────────────────────────────────────────────────
-  STORAGE_DRIVER: Joi.string().valid('local', 's3', 'r2').default('local'),
+  STORAGE_DRIVER: Joi.string().valid('local', 's3', 'r2', 'firebase').default('local'),
   STORAGE_LOCAL_DIR: Joi.string().default('./uploads'),
   STORAGE_ENCRYPTION_KEY: Joi.string().length(32).required().description('AES-256 key (exactly 32 ASCII chars)'),
+
+  // ─── Firebase (optional — enables Firebase Auth & Storage) ──────────────────
+  FIREBASE_PROJECT_ID: Joi.string().allow('').optional(),
+  FIREBASE_CLIENT_EMAIL: Joi.string().allow('').optional(),
+  FIREBASE_PRIVATE_KEY: Joi.string().allow('').optional(),
+  FIREBASE_STORAGE_BUCKET: Joi.string().allow('').optional(),
 
   // S3 / R2 — required only when STORAGE_DRIVER is s3 or r2
   AWS_ACCESS_KEY_ID: Joi.when('STORAGE_DRIVER', {

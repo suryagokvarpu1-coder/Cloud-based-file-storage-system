@@ -5,6 +5,7 @@ import { Request, Response } from 'express';
 import { AuthUser, CurrentUser, Public } from '../common/decorators/auth.decorators';
 import { AuthService } from './auth.service';
 import {
+  FirebaseAuthDto,
   ForgotPasswordDto,
   LoginDto,
   RefreshTokenDto,
@@ -110,5 +111,23 @@ export class AuthController {
       ip: req.ip,
       userAgent: req.headers['user-agent'],
     });
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  @Post('firebase')
+  @ApiOperation({ summary: 'Exchange Firebase ID token for CedarVault session tokens' })
+  async firebaseLogin(
+    @Body() dto: FirebaseAuthDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.auth.loginWithFirebase(dto, {
+      ip: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+    this.setRefreshCookie(res, result.refreshToken);
+    return result;
   }
 }

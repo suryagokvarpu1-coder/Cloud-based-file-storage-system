@@ -60,3 +60,10 @@ export class ResetPasswordDto {
   @MaxLength(128)
   newPassword: string;
 }
+
+export class FirebaseAuthDto {
+  @ApiProperty({ description: 'Firebase ID token obtained from client SDK' })
+  @IsString()
+  @MinLength(10)
+  idToken: string;
+}

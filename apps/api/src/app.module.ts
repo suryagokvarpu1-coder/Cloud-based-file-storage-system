@@ -6,6 +6,7 @@ import {
   appConfig,
   databaseConfig,
   fileLimitsConfig,
+  firebaseConfig,
   jwtConfig,
   mailConfig,
   queueConfig,
@@ -22,6 +23,7 @@ import { JwtAuthGuard, RolesGuard } from './common/guards/auth.guards';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { FilesModule } from './files/files.module';
+import { FirebaseModule } from './firebase/firebase.module';
 import { FoldersModule } from './folders/folders.module';
 import { HealthController } from './health.controller';
 import { JobsModule } from './jobs/jobs.module';
@@ -35,7 +37,17 @@ import { UsersModule } from './users/users.module';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['.env', '../../.env'],
-      load: [appConfig, databaseConfig, jwtConfig, storageConfig, mailConfig, throttleConfig, fileLimitsConfig, queueConfig],
+      load: [
+        appConfig,
+        databaseConfig,
+        jwtConfig,
+        storageConfig,
+        mailConfig,
+        throttleConfig,
+        fileLimitsConfig,
+        queueConfig,
+        firebaseConfig,
+      ],
       validationSchema: envValidationSchema,
       validationOptions: {
         allowUnknown: true,
@@ -52,6 +64,7 @@ import { UsersModule } from './users/users.module';
       ],
     }),
     PrismaModule,
+    FirebaseModule,
     AuditModule,
     StorageModule,
     JobsModule,

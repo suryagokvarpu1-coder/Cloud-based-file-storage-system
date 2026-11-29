@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { apiFetch, getAccessToken, setTokens } from '@/lib/api';
+import { initFirebaseAnalytics, signInWithGooglePopup, trackFirebaseEvent } from '@/lib/firebase';
 
 export interface UserProfile {
   id: string;
@@ -24,6 +25,7 @@ interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   register: (email: string, name: string, password: string) => Promise<any>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -33,6 +35,7 @@ const AuthContext = createContext<AuthContextValue>({
   user: null,
   loading: true,
   login: async () => {},
+  loginWithGoogle: async () => {},
   register: async () => {},
   logout: async () => {},
   refreshProfile: async () => {},
@@ -62,6 +65,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     refreshProfile();
+    initFirebaseAnalytics();
   }, [refreshProfile]);
 
   const login = async (email: string, password: string) => {
@@ -71,6 +75,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     setTokens(data.accessToken, data.refreshToken);
     setUser(data.user);
+    trackFirebaseEvent('login', { method: 'password' });
+  };
+
+  const loginWithGoogle = async () => {
+    const idToken = await signInWithGooglePopup();
+    const data = await apiFetch<any>('/auth/firebase', {
+      method: 'POST',
+      body: JSON.stringify({ idToken }),
+    });
+    setTokens(data.accessToken, data.refreshToken);
+    setUser(data.user);
+    trackFirebaseEvent('login', { method: 'google_firebase' });
   };
 
   const register = async (email: string, name: string, password: string) => {
@@ -80,6 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     setTokens(data.accessToken, data.refreshToken);
     setUser(data.user);
+    trackFirebaseEvent('sign_up', { method: 'password' });
     return data;
   };
 
@@ -94,7 +111,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshProfile }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );
