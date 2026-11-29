@@ -66,12 +66,6 @@ export function AuthScreen() {
     }
   };
 
-  const fillDemo = (demoEmail: string, demoPass: string) => {
-    setMode('login');
-    setEmail(demoEmail);
-    setPassword(demoPass);
-  };
-
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Left Brand Panel */}
@@ -147,7 +141,7 @@ export function AuthScreen() {
               {mode === 'reset' && 'Set a new password'}
             </h2>
             <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-              {mode === 'login' && 'Enter your credentials or use a demo account below.'}
+              {mode === 'login' && 'Enter your credentials to access your vault.'}
               {mode === 'register' && 'Start with 5 GB of encrypted cloud storage.'}
               {mode === 'forgot' && 'Enter your email to receive a password reset token.'}
               {mode === 'reset' && 'Enter your reset token and choose a new password.'}
@@ -322,38 +316,6 @@ export function AuthScreen() {
             )}
           </div>
 
-          {/* Quick Demo Accounts */}
-          <div className="mt-6 pt-5 border-t">
-            <div className="text-xs font-medium mb-2.5" style={{ color: 'var(--text-muted)' }}>
-              Quick Demo Credentials
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => fillDemo('demo@cedarvault.io', 'CedarUser!2026')}
-                className="px-2.5 py-2 rounded-lg border text-xs font-medium hover:opacity-80 transition-opacity cursor-pointer"
-                style={{ backgroundColor: 'var(--bg-subtle)' }}
-              >
-                Standard User
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo('admin@cedarvault.io', 'CedarAdmin!2026')}
-                className="px-2.5 py-2 rounded-lg border text-xs font-medium hover:opacity-80 transition-opacity cursor-pointer"
-                style={{ backgroundColor: 'var(--bg-subtle)' }}
-              >
-                Admin
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo('superadmin@cedarvault.io', 'CedarSuper!2026')}
-                className="px-2.5 py-2 rounded-lg border text-xs font-medium hover:opacity-80 transition-opacity cursor-pointer"
-                style={{ backgroundColor: 'var(--bg-subtle)' }}
-              >
-                Super Admin
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </div>
