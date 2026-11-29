@@ -16,14 +16,6 @@
 
 ### 🚀 [**Live Demo → cedarvault-df794.web.app**](https://cedarvault-df794.web.app)
 
-> Try it instantly with the demo accounts below — no sign-up needed.
-
-| Role | Email | Password |
-|---|---|---|
-| 👤 Standard User | `demo@cedarvault.io` | `CedarUser!2026` |
-| 🛡️ Admin | `admin@cedarvault.io` | `CedarAdmin!2026` |
-| 👑 Super Admin | `superadmin@cedarvault.io` | `CedarSuper!2026` |
-
 </div>
 
 ---
