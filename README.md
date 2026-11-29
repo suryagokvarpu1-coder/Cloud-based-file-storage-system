@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🌲 CedarVault
+#  CedarVault
 
 ### Production-Ready Cloud File Storage — built with NestJS & Next.js
 
