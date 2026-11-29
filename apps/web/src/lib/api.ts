@@ -1,4 +1,10 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL ||
+  (typeof window !== 'undefined' && window.location.hostname.includes('firebaseapp.com')
+    ? 'https://cedarvault-api.loca.lt/api/v1'
+    : typeof window !== 'undefined' && window.location.hostname.includes('web.app')
+      ? 'https://cedarvault-api.loca.lt/api/v1'
+      : 'http://localhost:4000/api/v1');
 
 export class ApiError extends Error {
   status: number;
@@ -75,6 +81,7 @@ export async function apiFetch<T = any>(
 ): Promise<T> {
   const token = getAccessToken();
   const headers = new Headers(options.headers || {});
+  headers.set('bypass-tunnel-reminder', 'true');
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (!(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
