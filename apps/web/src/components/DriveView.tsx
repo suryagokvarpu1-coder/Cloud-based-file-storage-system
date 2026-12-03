@@ -74,6 +74,10 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
   const [newTag, setNewTag] = useState('');
   const versionInputRef = useRef<HTMLInputElement>(null);
 
+  // Rename modal
+  const [renameTarget, setRenameTarget] = useState<{ type: 'file' | 'folder'; item: any } | null>(null);
+  const [renameName, setRenameName] = useState('');
+
   // Share Modal Inputs
   const [sharePermission, setSharePermission] = useState<'VIEW' | 'DOWNLOAD' | 'EDIT'>('DOWNLOAD');
   const [sharePassword, setSharePassword] = useState('');
@@ -156,6 +160,7 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
         setDetailFile(null);
         setShareTarget(null);
         setNewFolderOpen(false);
+        setRenameTarget(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -196,6 +201,35 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
       await loadData();
     } catch (err: any) {
       notify(err.message || 'Could not create folder', 'error');
+    }
+  };
+
+  const handleRename = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renameTarget || !renameName.trim()) return;
+    try {
+      if (renameTarget.type === 'folder') {
+        await apiFetch(`/folders/${renameTarget.item.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ name: renameName.trim() }),
+        });
+        notify('Folder renamed', 'success');
+      } else {
+        await apiFetch(`/files/${renameTarget.item.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ name: renameName.trim() }),
+        });
+        notify('File renamed', 'success');
+        // Refresh detail drawer if open
+        if (detailFile?.id === renameTarget.item.id) {
+          openDetails({ ...renameTarget.item, id: renameTarget.item.id });
+        }
+      }
+      setRenameTarget(null);
+      setRenameName('');
+      await loadData();
+    } catch (err: any) {
+      notify(err.message || 'Rename failed', 'error');
     }
   };
 
@@ -669,6 +703,16 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                       {mode !== 'trash' ? (
                         <>
                           <button
+                            onClick={() => {
+                              setRenameTarget({ type: 'folder', item: folder });
+                              setRenameName(folder.name);
+                            }}
+                            className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                            title="Rename folder"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
                             onClick={() => setShareTarget({ type: 'folder', item: folder })}
                             className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
                             title="Share folder"
@@ -813,6 +857,16 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                                 </button>
                                 <button onClick={() => setShareTarget({ type: 'file', item: file })} className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer" title="Share">
                                   <Share2 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setRenameTarget({ type: 'file', item: file });
+                                    setRenameName(file.name);
+                                  }}
+                                  className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer"
+                                  title="Rename"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
                                 </button>
                               </div>
                               <button
@@ -1021,15 +1075,8 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
             <div className="grid grid-cols-3 gap-2">
               <button
                 onClick={async () => {
-                  const nextName = prompt('Rename file:', detailFile.name);
-                  if (!nextName) return;
-                  await apiFetch(`/files/${detailFile.id}`, {
-                    method: 'PATCH',
-                    body: JSON.stringify({ name: nextName }),
-                  });
-                  notify('File renamed', 'success');
-                  openDetails(detailFile);
-                  loadData();
+                  setRenameTarget({ type: 'file', item: detailFile });
+                  setRenameName(detailFile.name);
                 }}
                 className="p-2 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
               >
@@ -1342,6 +1389,46 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
               </button>
             </form>
           </div>
+        </div>
+      )}
+      {/* Rename Modal */}
+      {renameTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleRename}
+            className="w-full max-w-sm rounded-2xl border p-6 space-y-4 shadow-xl"
+            style={{ backgroundColor: 'var(--bg-surface)' }}
+          >
+            <h3 className="font-bold text-base">
+              Rename {renameTarget.type === 'folder' ? 'Folder' : 'File'}
+            </h3>
+            <input
+              type="text"
+              autoFocus
+              required
+              value={renameName}
+              onChange={(e) => setRenameName(e.target.value)}
+              placeholder="Enter new name..."
+              className="w-full px-3 py-2 rounded-xl border text-sm focus:outline-none"
+              style={{ backgroundColor: 'var(--bg-canvas)' }}
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { setRenameTarget(null); setRenameName(''); }}
+                className="px-4 py-2 rounded-xl border text-sm cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl text-white text-sm font-medium cursor-pointer"
+                style={{ backgroundColor: 'var(--accent-primary)' }}
+              >
+                Save
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
