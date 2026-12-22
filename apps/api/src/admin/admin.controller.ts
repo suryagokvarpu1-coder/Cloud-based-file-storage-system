@@ -30,7 +30,9 @@ export class AdminController {
     @Query('limit') limit = '25',
     @Query('search') search?: string,
   ) {
-    return this.admin.listUsers(Number(page) || 1, Number(limit) || 25, search);
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 25));
+    return this.admin.listUsers(safePage, safeLimit, search);
   }
 
   @Patch('users/:id/status')
@@ -71,7 +73,9 @@ export class AdminController {
     @Query('limit') limit = '40',
     @Query('action') action?: string,
   ) {
-    return this.admin.getAuditLogs(Number(page) || 1, Number(limit) || 40, action);
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.min(100, Math.max(1, Number(limit) || 40));
+    return this.admin.getAuditLogs(safePage, safeLimit, action);
   }
 
   @Get('reported-files')

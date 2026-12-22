@@ -1,9 +1,10 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { AuthUser, CurrentUser, Public } from '../common/decorators/auth.decorators';
-import { AuthService } from './auth.service';
+import { AuthService, parseDurationMs } from './auth.service';
 import {
   FirebaseAuthDto,
   ForgotPasswordDto,
@@ -17,15 +18,24 @@ import {
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  private readonly refreshCookieMaxAgeMs: number;
+  private readonly isProd: boolean;
+
+  constructor(
+    private readonly auth: AuthService,
+    config: ConfigService,
+  ) {
+    this.refreshCookieMaxAgeMs = parseDurationMs(config.get<string>('JWT_REFRESH_EXPIRES_IN') || '7d', 7 * 24 * 60 * 60 * 1000);
+    this.isProd = (config.get<string>('NODE_ENV') || 'development') === 'production';
+  }
 
   private setRefreshCookie(res: Response, token: string) {
     res.cookie('cv_refresh_token', token, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      secure: this.isProd,
       path: '/api/v1/auth',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: this.refreshCookieMaxAgeMs,
     });
   }
 

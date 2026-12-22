@@ -470,12 +470,12 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
 
       {/* Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
           {mode === 'drive' && (
-            <nav className="flex items-center gap-1 text-sm font-medium">
+            <nav className="flex items-center flex-wrap gap-1 text-sm font-medium" aria-label="Breadcrumb">
               <button
                 onClick={() => setFolderId(null)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:opacity-80 cursor-pointer"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg cv-icon-btn"
                 style={{ backgroundColor: !folderId ? 'var(--bg-subtle)' : 'transparent' }}
               >
                 <Home className="h-4 w-4" />
@@ -483,11 +483,12 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
               </button>
               {breadcrumbs.map((crumb) => (
                 <React.Fragment key={crumb.id}>
-                  <ChevronRight className="h-4 w-4 opacity-40" />
+                  <ChevronRight className="h-4 w-4 opacity-40 shrink-0" />
                   <button
                     onClick={() => setFolderId(crumb.id)}
-                    className="px-2.5 py-1.5 rounded-lg hover:opacity-80 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg cv-icon-btn max-w-[180px] truncate"
                     style={{ backgroundColor: folderId === crumb.id ? 'var(--bg-subtle)' : 'transparent' }}
+                    title={crumb.name}
                   >
                     {crumb.name}
                   </button>
@@ -496,7 +497,7 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
             </nav>
           )}
           {mode !== 'drive' && (
-            <h2 className="text-xl font-bold capitalize tracking-tight">{mode} Files</h2>
+            <h1 className="text-xl font-bold capitalize tracking-tight">{mode} Files</h1>
           )}
         </div>
 
@@ -552,17 +553,30 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
         className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-2xl border"
         style={{ backgroundColor: 'var(--bg-surface)' }}
       >
-        <div className="flex items-center gap-2 flex-1">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
           <div className="relative flex-1 max-w-xs">
-            <Search className="h-4 w-4 absolute left-3 top-2.5 opacity-50" />
+            <Search
+              className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              style={{ color: 'var(--text-muted)' }}
+            />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter by file name..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl border text-sm focus:outline-none"
+              className="w-full pl-9 pr-8 py-1.5 rounded-xl border text-sm transition-shadow"
               style={{ backgroundColor: 'var(--bg-canvas)' }}
             />
+            {search && (
+              <button
+                onClick={() => setSearch('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded cv-icon-btn"
+                style={{ color: 'var(--text-muted)' }}
+                aria-label="Clear filter"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
           <select
             value={categoryFilter}
@@ -574,7 +588,7 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
             {['DOCUMENT', 'IMAGE', 'VIDEO', 'AUDIO', 'PDF', 'ARCHIVE', 'SPREADSHEET', 'PRESENTATION', 'OTHER'].map(
               (c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {c === 'PDF' ? 'PDF' : c.charAt(0) + c.slice(1).toLowerCase()}
                 </option>
               ),
             )}
@@ -707,14 +721,14 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                               setRenameTarget({ type: 'folder', item: folder });
                               setRenameName(folder.name);
                             }}
-                            className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                            className="p-1.5 rounded-lg cv-icon-btn"
                             title="Rename folder"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
                           <button
                             onClick={() => setShareTarget({ type: 'folder', item: folder })}
-                            className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                            className="p-1.5 rounded-lg cv-icon-btn"
                             title="Share folder"
                           >
                             <Share2 className="h-3.5 w-3.5" />
@@ -725,7 +739,8 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                               notify('Folder moved to trash', 'info');
                               loadData();
                             }}
-                            className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                            className="p-1.5 rounded-lg cv-icon-btn"
+                            style={{ color: 'var(--accent-danger)' }}
                             title="Move to trash"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -739,7 +754,8 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                               notify('Folder restored', 'success');
                               loadData();
                             }}
-                            className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer"
+                            className="p-1.5 rounded-lg cv-icon-btn"
+                            style={{ color: 'var(--accent-primary)' }}
                             title="Restore"
                           >
                             <RotateCcw className="h-3.5 w-3.5" />
@@ -751,7 +767,7 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                               notify('Folder permanently deleted', 'info');
                               loadData();
                             }}
-                            className="p-1.5 rounded-lg cursor-pointer"
+                            className="p-1.5 rounded-lg cv-icon-btn"
                             style={{ color: 'var(--accent-danger)' }}
                             title="Delete permanently"
                           >
@@ -849,13 +865,13 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                           {mode !== 'trash' ? (
                             <>
                               <div className="flex items-center gap-1">
-                                <button onClick={() => handlePreview(file)} className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer" title="Preview">
+                                <button onClick={() => handlePreview(file)} className="p-1.5 rounded-lg cv-icon-btn" title="Preview">
                                   <Eye className="h-3.5 w-3.5" />
                                 </button>
-                                <button onClick={() => handleDownload(file)} className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer" title="Download">
+                                <button onClick={() => handleDownload(file)} className="p-1.5 rounded-lg cv-icon-btn" title="Download">
                                   <Download className="h-3.5 w-3.5" />
                                 </button>
-                                <button onClick={() => setShareTarget({ type: 'file', item: file })} className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer" title="Share">
+                                <button onClick={() => setShareTarget({ type: 'file', item: file })} className="p-1.5 rounded-lg cv-icon-btn" title="Share">
                                   <Share2 className="h-3.5 w-3.5" />
                                 </button>
                                 <button
@@ -863,7 +879,7 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                                     setRenameTarget({ type: 'file', item: file });
                                     setRenameName(file.name);
                                   }}
-                                  className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer"
+                                  className="p-1.5 rounded-lg cv-icon-btn"
                                   title="Rename"
                                 >
                                   <Edit3 className="h-3.5 w-3.5" />
@@ -875,7 +891,7 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                                   notify('Moved to trash', 'info');
                                   loadData();
                                 }}
-                                className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer"
+                                className="p-1.5 rounded-lg cv-icon-btn"
                                 style={{ color: 'var(--accent-danger)' }}
                                 title="Move to trash"
                               >
@@ -890,7 +906,7 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                                   notify('File restored', 'success');
                                   loadData();
                                 }}
-                                className="inline-flex items-center gap-1 font-medium cursor-pointer"
+                                className="inline-flex items-center gap-1 font-medium hover:underline"
                                 style={{ color: 'var(--accent-primary)' }}
                               >
                                 <RotateCcw className="h-3.5 w-3.5" /> Restore
@@ -902,7 +918,7 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                                   notify('Permanently deleted', 'info');
                                   loadData();
                                 }}
-                                className="font-medium cursor-pointer"
+                                className="font-medium hover:underline"
                                 style={{ color: 'var(--accent-danger)' }}
                               >
                                 Delete
@@ -919,21 +935,37 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                   <table className="w-full text-sm">
                     <thead className="text-xs border-b" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}>
                       <tr>
-                        <th className="p-3 text-left w-8"></th>
-                        <th className="p-3 text-left">Name</th>
-                        <th className="p-3 text-left">Category</th>
-                        <th className="p-3 text-left">Size</th>
-                        <th className="p-3 text-left">Modified</th>
-                        <th className="p-3 text-right">Actions</th>
+                        <th className="p-3 text-left w-10">
+                          <button
+                            onClick={() =>
+                              setSelectedIds((prev) =>
+                                prev.length === files.length ? [] : files.map((f) => f.id),
+                              )
+                            }
+                            aria-label="Select all files"
+                          >
+                            {selectedIds.length === files.length && files.length > 0 ? (
+                              <CheckSquare className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
+                            ) : (
+                              <Square className="h-4 w-4 opacity-50" />
+                            )}
+                          </button>
+                        </th>
+                        <th className="p-3 text-left font-semibold">Name</th>
+                        <th className="p-3 text-left font-semibold">Category</th>
+                        <th className="p-3 text-left font-semibold">Size</th>
+                        <th className="p-3 text-left font-semibold">Modified</th>
+                        <th className="p-3 text-right font-semibold">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
                       {files.map((file) => {
+                        const Icon = getFileIcon(file.category);
                         const isSelected = selectedIds.includes(file.id);
                         return (
-                          <tr key={file.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
+                          <tr key={file.id} className="cv-row-hover">
                             <td className="p-3">
-                              <button onClick={() => toggleSelect(file.id)} className="cursor-pointer">
+                              <button onClick={() => toggleSelect(file.id)}>
                                 {isSelected ? (
                                   <CheckSquare className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
                                 ) : (
@@ -941,22 +973,116 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                                 )}
                               </button>
                             </td>
-                            <td className="p-3 font-medium cursor-pointer" onClick={() => openDetails(file)}>
-                              {file.name}
+                            <td className="p-3">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <Icon className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                                <button
+                                  onClick={() => openDetails(file)}
+                                  className="font-medium truncate max-w-[260px] text-left hover:underline"
+                                  title={file.name}
+                                >
+                                  {file.name}
+                                </button>
+                                {file.scanStatus === 'FLAGGED' && (
+                                  <span
+                                    className="text-[10px] px-1.5 py-0.5 rounded font-semibold shrink-0"
+                                    style={{ backgroundColor: 'var(--accent-danger-soft)', color: 'var(--accent-danger)' }}
+                                  >
+                                    FLAGGED
+                                  </span>
+                                )}
+                              </div>
                             </td>
-                            <td className="p-3 text-xs">{file.category}</td>
-                            <td className="p-3 text-xs font-mono">{formatBytes(file.sizeBytes)}</td>
-                            <td className="p-3 text-xs">{formatDate(file.updatedAt)}</td>
-                            <td className="p-3 text-right space-x-1">
-                              <button onClick={() => handlePreview(file)} className="p-1.5 rounded hover:bg-black/5 cursor-pointer" title="Preview">
-                                <Eye className="h-4 w-4 inline" />
-                              </button>
-                              <button onClick={() => handleDownload(file)} className="p-1.5 rounded hover:bg-black/5 cursor-pointer" title="Download">
-                                <Download className="h-4 w-4 inline" />
-                              </button>
-                              <button onClick={() => setShareTarget({ type: 'file', item: file })} className="p-1.5 rounded hover:bg-black/5 cursor-pointer" title="Share">
-                                <Share2 className="h-4 w-4 inline" />
-                              </button>
+                            <td className="p-3 text-xs whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
+                              {file.category === 'PDF'
+                                ? 'PDF'
+                                : file.category.charAt(0) + file.category.slice(1).toLowerCase()}
+                            </td>
+                            <td className="p-3 text-xs font-mono tabular-nums whitespace-nowrap">
+                              {formatBytes(file.sizeBytes)}
+                            </td>
+                            <td className="p-3 text-xs tabular-nums whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
+                              {formatDate(file.updatedAt)}
+                            </td>
+                            <td className="p-3 text-right whitespace-nowrap space-x-1">
+                              {mode !== 'trash' ? (
+                                <>
+                                  <button
+                                    onClick={async () => {
+                                      await apiFetch(`/files/${file.id}`, {
+                                        method: 'PATCH',
+                                        body: JSON.stringify({ isStarred: !file.isStarred }),
+                                      });
+                                      loadData();
+                                    }}
+                                    className="p-1.5 rounded-lg cv-icon-btn"
+                                    title={file.isStarred ? 'Unstar' : 'Star'}
+                                  >
+                                    <Star
+                                      className="h-3.5 w-3.5 inline"
+                                      fill={file.isStarred ? '#c88a1e' : 'none'}
+                                      style={{ color: file.isStarred ? '#c88a1e' : 'var(--text-muted)' }}
+                                    />
+                                  </button>
+                                  <button onClick={() => handlePreview(file)} className="p-1.5 rounded-lg cv-icon-btn" title="Preview">
+                                    <Eye className="h-3.5 w-3.5 inline" />
+                                  </button>
+                                  <button onClick={() => handleDownload(file)} className="p-1.5 rounded-lg cv-icon-btn" title="Download">
+                                    <Download className="h-3.5 w-3.5 inline" />
+                                  </button>
+                                  <button onClick={() => setShareTarget({ type: 'file', item: file })} className="p-1.5 rounded-lg cv-icon-btn" title="Share">
+                                    <Share2 className="h-3.5 w-3.5 inline" />
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setRenameTarget({ type: 'file', item: file });
+                                      setRenameName(file.name);
+                                    }}
+                                    className="p-1.5 rounded-lg cv-icon-btn"
+                                    title="Rename"
+                                  >
+                                    <Edit3 className="h-3.5 w-3.5 inline" />
+                                  </button>
+                                  <button
+                                    onClick={async () => {
+                                      await apiFetch(`/files/${file.id}`, { method: 'DELETE' });
+                                      notify('Moved to trash', 'info');
+                                      loadData();
+                                    }}
+                                    className="p-1.5 rounded-lg cv-icon-btn"
+                                    style={{ color: 'var(--accent-danger)' }}
+                                    title="Move to trash"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5 inline" />
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={async () => {
+                                      await apiFetch(`/files/${file.id}/restore`, { method: 'POST' });
+                                      notify('File restored', 'success');
+                                      loadData();
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium cv-icon-btn"
+                                    style={{ color: 'var(--accent-primary)' }}
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5" /> Restore
+                                  </button>
+                                  <button
+                                    onClick={async () => {
+                                      if (!confirm('Permanently delete this file?')) return;
+                                      await apiFetch(`/files/${file.id}/permanent`, { method: 'DELETE' });
+                                      notify('Permanently deleted', 'info');
+                                      loadData();
+                                    }}
+                                    className="px-2 py-1 rounded-lg text-xs font-medium cv-icon-btn"
+                                    style={{ color: 'var(--accent-danger)' }}
+                                  >
+                                    Delete
+                                  </button>
+                                </>
+                              )}
                             </td>
                           </tr>
                         );
@@ -972,9 +1098,13 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
 
       {/* New Folder Modal */}
       {newFolderOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-4"
+          onClick={() => setNewFolderOpen(false)}
+        >
           <form
             onSubmit={handleCreateFolder}
+            onClick={(e) => e.stopPropagation()}
             className="w-full max-w-sm rounded-2xl border p-6 space-y-4 shadow-xl"
             style={{ backgroundColor: 'var(--bg-surface)' }}
           >
@@ -1003,8 +1133,15 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
 
       {/* File Preview Modal */}
       {previewFile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-4xl rounded-2xl border overflow-hidden shadow-2xl flex flex-col max-h-[90vh]" style={{ backgroundColor: 'var(--bg-surface)' }}>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-[1px] p-4"
+          onClick={() => setPreviewFile(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-4xl rounded-2xl border overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
+            style={{ backgroundColor: 'var(--bg-surface)' }}
+          >
             <div className="flex items-center justify-between p-4 border-b">
               <div>
                 <div className="font-semibold text-sm">{previewFile.file.name}</div>
@@ -1057,8 +1194,15 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
 
       {/* File Details, Versions, Tags & Comments Drawer */}
       {detailFile && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
-          <div className="w-full max-w-md h-full overflow-y-auto border-l p-6 space-y-6 shadow-2xl" style={{ backgroundColor: 'var(--bg-surface)' }}>
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]"
+          onClick={() => setDetailFile(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md h-full overflow-y-auto border-l p-6 space-y-6 shadow-2xl"
+            style={{ backgroundColor: 'var(--bg-surface)' }}
+          >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <h3 className="font-bold text-base truncate">{detailFile.name}</h3>
@@ -1255,8 +1399,18 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
 
       {/* Share Modal */}
       {shareTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl border p-6 space-y-5 shadow-xl" style={{ backgroundColor: 'var(--bg-surface)' }}>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-4"
+          onClick={() => {
+            setShareTarget(null);
+            setCreatedLinkUrl(null);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border p-6 space-y-5 shadow-xl"
+            style={{ backgroundColor: 'var(--bg-surface)' }}
+          >
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-base truncate">Share &ldquo;{shareTarget.item.name}&rdquo;</h3>
               <button
@@ -1275,33 +1429,48 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
               <div className="text-xs font-semibold flex items-center gap-1.5">
                 <Link2 className="h-3.5 w-3.5" /> Create Shareable Link
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={sharePermission}
-                  onChange={(e) => setSharePermission(e.target.value as any)}
-                  className="px-2.5 py-1.5 rounded-lg border text-xs"
-                  style={{ backgroundColor: 'var(--bg-surface)' }}
-                >
-                  <option value="VIEW">View Only</option>
-                  <option value="DOWNLOAD">View & Download</option>
-                  <option value="EDIT">Can Edit</option>
-                </select>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Permission
+                  </label>
+                  <select
+                    value={sharePermission}
+                    onChange={(e) => setSharePermission(e.target.value as any)}
+                    className="w-full px-2.5 py-1.5 rounded-lg border text-xs"
+                    style={{ backgroundColor: 'var(--bg-surface)' }}
+                  >
+                    <option value="VIEW">View Only</option>
+                    <option value="DOWNLOAD">View & Download</option>
+                    <option value="EDIT">Can Edit</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--text-muted)' }}>
+                    Password (optional)
+                  </label>
+                  <input
+                    type="password"
+                    value={sharePassword}
+                    onChange={(e) => setSharePassword(e.target.value)}
+                    placeholder="No password"
+                    className="w-full px-2.5 py-1.5 rounded-lg border text-xs"
+                    style={{ backgroundColor: 'var(--bg-surface)' }}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--text-muted)' }}>
+                  Expiration date (optional)
+                </label>
                 <input
-                  type="password"
-                  value={sharePassword}
-                  onChange={(e) => setSharePassword(e.target.value)}
-                  placeholder="Optional password"
-                  className="px-2.5 py-1.5 rounded-lg border text-xs"
+                  type="datetime-local"
+                  value={shareExpires}
+                  onChange={(e) => setShareExpires(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border text-xs"
                   style={{ backgroundColor: 'var(--bg-surface)' }}
                 />
               </div>
-              <input
-                type="datetime-local"
-                value={shareExpires}
-                onChange={(e) => setShareExpires(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border text-xs"
-                style={{ backgroundColor: 'var(--bg-surface)' }}
-              />
               <button
                 onClick={async () => {
                   try {
@@ -1330,8 +1499,19 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
                 Generate Share Link
               </button>
               {createdLinkUrl && (
-                <div className="p-2 rounded-lg border text-xs font-mono break-all" style={{ backgroundColor: 'var(--bg-surface)' }}>
-                  {createdLinkUrl}
+                <div className="flex items-center gap-2 p-2 rounded-lg border" style={{ backgroundColor: 'var(--bg-surface)' }}>
+                  <span className="text-xs font-mono break-all flex-1">{createdLinkUrl}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(createdLinkUrl).catch(() => undefined);
+                      notify('Copied link to clipboard', 'success');
+                    }}
+                    className="p-1.5 rounded-md border cv-icon-btn shrink-0"
+                    title="Copy link"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               )}
             </div>
@@ -1393,9 +1573,13 @@ export function DriveView({ mode, globalSearch }: DriveViewProps) {
       )}
       {/* Rename Modal */}
       {renameTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-4"
+          onClick={() => { setRenameTarget(null); setRenameName(''); }}
+        >
           <form
             onSubmit={handleRename}
+            onClick={(e) => e.stopPropagation()}
             className="w-full max-w-sm rounded-2xl border p-6 space-y-4 shadow-xl"
             style={{ backgroundColor: 'var(--bg-surface)' }}
           >

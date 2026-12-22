@@ -33,13 +33,18 @@ function preloadRootEnv() {
 async function bootstrap() {
   preloadRootEnv();
   const logger = new Logger('Bootstrap');
+  const isProd = process.env.NODE_ENV === 'production';
 
   let embeddedPg: { url: string; stop: () => Promise<void> } | null = null;
   if (process.env.USE_EMBEDDED_PG === 'true') {
+    if (isProd) {
+      throw new Error('USE_EMBEDDED_PG cannot be enabled in production');
+    }
     embeddedPg = await startEmbeddedPostgres({ dataDir: ':memory:', port: 54329, pushSchema: true });
   }
 
   const app = await NestFactory.create(AppModule);
+  app.enableShutdownHooks();
 
   if (embeddedPg) {
     const prisma = app.get(PrismaService);
@@ -58,12 +63,24 @@ async function bootstrap() {
     }),
   );
   app.use(compression());
-  app.use(cookieParser(process.env.COOKIE_SECRET || 'dev-cookie-secret'));
+
+  const cookieSecret = process.env.COOKIE_SECRET || process.env.JWT_REFRESH_SECRET;
+  if (!cookieSecret) {
+    throw new Error('COOKIE_SECRET or JWT_REFRESH_SECRET must be set');
+  }
+  app.use(cookieParser(cookieSecret));
 
   const corsRaw = [process.env.CORS_ORIGINS, process.env.FRONTEND_URL || 'http://localhost:3000']
     .filter(Boolean)
     .join(',');
-  const allowedOrigins = Array.from(new Set(corsRaw.split(',').map((s) => s.trim()).filter(Boolean)));
+  const allowedOrigins = Array.from(
+    new Set(
+      corsRaw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  );
   app.enableCors({
     origin: allowedOrigins,
     credentials: true,
@@ -79,19 +96,24 @@ async function bootstrap() {
     }),
   );
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('CedarVault Cloud Storage API')
-    .setDescription('Production REST API for CedarVault secure cloud file storage, sharing, analytics, and administration')
-    .setVersion('1.0.0')
-    .addBearerAuth()
-    .build();
-  const doc = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, doc);
+  // Only expose Swagger docs when explicitly enabled (and never implicitly in production)
+  const swaggerEnabled =
+    process.env.SWAGGER_ENABLED === 'true' || (!isProd && process.env.SWAGGER_ENABLED !== 'false');
+  if (swaggerEnabled) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('CedarVault Cloud Storage API')
+      .setDescription('Production REST API for CedarVault secure cloud file storage, sharing, analytics, and administration')
+      .setVersion('1.0.0')
+      .addBearerAuth()
+      .build();
+    const doc = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, doc);
+    logger.log('Swagger documentation enabled at /api/docs');
+  }
 
-  const port = Number(process.env.API_PORT) || 4000;
+  const port = Number(process.env.API_PORT || process.env.PORT) || 4000;
   await app.listen(port);
   logger.log(`CedarVault API listening on http://localhost:${port}/api/v1`);
-  logger.log(`Swagger documentation available at http://localhost:${port}/api/docs`);
 
   const shutdown = async () => {
     await app.close();

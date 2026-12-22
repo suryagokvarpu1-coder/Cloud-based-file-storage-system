@@ -26,12 +26,29 @@ export interface RequestMeta {
   userAgent?: string;
 }
 
+export function parseDurationMs(value: string | undefined, fallbackMs: number): number {
+  if (!value) return fallbackMs;
+  const match = value.trim().match(/^(\d+)\s*(s|m|h|d)$/i);
+  if (!match) return fallbackMs;
+  const amount = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  const multipliers: Record<string, number> = {
+    s: 1000,
+    m: 60 * 1000,
+    h: 60 * 60 * 1000,
+    d: 24 * 60 * 60 * 1000,
+  };
+  return amount * (multipliers[unit] || 1000);
+}
+
 @Injectable()
 export class AuthService {
   private readonly accessSecret: string;
   private readonly refreshSecret: string;
   private readonly accessTtl: string;
   private readonly refreshTtl: string;
+  private readonly refreshTtlMs: number;
+  private readonly bcryptRounds: number;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -40,10 +57,13 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly firebaseAdmin: FirebaseAdminService,
   ) {
-    this.accessSecret = this.config.get<string>('JWT_ACCESS_SECRET') || 'dev-access-secret-change-me';
-    this.refreshSecret = this.config.get<string>('JWT_REFRESH_SECRET') || 'dev-refresh-secret-change-me';
+    this.accessSecret = this.config.getOrThrow<string>('JWT_ACCESS_SECRET');
+    this.refreshSecret = this.config.getOrThrow<string>('JWT_REFRESH_SECRET');
     this.accessTtl = this.config.get<string>('JWT_ACCESS_EXPIRES_IN') || '15m';
     this.refreshTtl = this.config.get<string>('JWT_REFRESH_EXPIRES_IN') || '7d';
+    this.refreshTtlMs = parseDurationMs(this.refreshTtl, 7 * 24 * 60 * 60 * 1000);
+    const configuredRounds = Number(this.config.get('BCRYPT_ROUNDS')) || 12;
+    this.bcryptRounds = Math.min(14, Math.max(10, configuredRounds));
   }
 
   private hashToken(token: string): string {
@@ -64,7 +84,7 @@ export class AuthService {
       throw new BadRequestException('Default role not configured; run database seed');
     }
 
-    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const passwordHash = await bcrypt.hash(dto.password, this.bcryptRounds);
     const verifyToken = crypto.randomBytes(32).toString('hex');
     const defaultQuota = BigInt(this.config.get<string>('DEFAULT_STORAGE_QUOTA_BYTES') || '5368709120');
 
@@ -257,7 +277,7 @@ export class AuthService {
       where: { id: session.id },
       data: {
         refreshTokenHash: this.hashToken(newRefreshToken),
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + this.refreshTtlMs),
         ipAddress: meta.ip ?? session.ipAddress,
         userAgent: meta.userAgent ?? session.userAgent,
       },
@@ -357,7 +377,7 @@ export class AuthService {
       throw new BadRequestException('Invalid or expired password reset token');
     }
 
-    const passwordHash = await bcrypt.hash(dto.newPassword, 12);
+    const passwordHash = await bcrypt.hash(dto.newPassword, this.bcryptRounds);
 
     await this.prisma.$transaction([
       this.prisma.user.update({
@@ -409,7 +429,7 @@ export class AuthService {
         throw new BadRequestException('Default role not configured; run database seed');
       }
 
-      const randomPasswordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
+      const randomPasswordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), this.bcryptRounds);
       const defaultQuota = BigInt(this.config.get<string>('DEFAULT_STORAGE_QUOTA_BYTES') || '5368709120');
 
       user = await this.prisma.$transaction(async (tx) => {
@@ -493,7 +513,7 @@ export class AuthService {
         refreshTokenHash: this.hashToken(refreshToken),
         ipAddress: meta.ip ?? null,
         userAgent: meta.userAgent ?? null,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + this.refreshTtlMs),
       },
     });
 

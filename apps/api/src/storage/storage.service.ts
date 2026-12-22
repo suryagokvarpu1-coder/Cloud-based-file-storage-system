@@ -9,13 +9,12 @@ import {
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { BadRequestException, Injectable, Logger, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Readable } from 'stream';
-import { FirebaseAdminService } from '../firebase/firebase.module';
 
 export interface PutObjectResult {
   storageKey: string;
@@ -27,37 +26,46 @@ export interface PutObjectResult {
 @Injectable()
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
-  private readonly driver: 's3' | 'local' | 'firebase';
+  private readonly driver: 's3' | 'r2' | 'local' | 'firebase';
   private readonly localRoot: string;
   private readonly bucket: string;
   private readonly signedUrlSecret: string;
   private readonly encryptionKey: Buffer;
   private readonly s3Client: S3Client | null = null;
 
-  constructor(
-    private readonly config: ConfigService,
-    @Optional() private readonly firebaseAdmin?: FirebaseAdminService,
-  ) {
-    this.driver = (this.config.get<string>('STORAGE_DRIVER') || 'local') as 's3' | 'local' | 'firebase';
-    this.localRoot = path.resolve(this.config.get<string>('LOCAL_STORAGE_PATH') || './storage/objects');
+  constructor(private readonly config: ConfigService) {
+    this.driver = (this.config.get<string>('STORAGE_DRIVER') || 'local') as 's3' | 'r2' | 'local' | 'firebase';
+    this.localRoot = path.resolve(
+      this.config.get<string>('STORAGE_LOCAL_DIR') ||
+        this.config.get<string>('LOCAL_STORAGE_PATH') ||
+        './storage/objects',
+    );
     this.bucket =
       this.driver === 'firebase'
-        ? this.config.get<string>('FIREBASE_STORAGE_BUCKET') || 'cedarvault-df794.firebasestorage.app'
-        : this.config.get<string>('S3_BUCKET') || 'cedarvault-objects';
-    this.signedUrlSecret =
-      this.config.get<string>('SIGNED_URL_SECRET') || 'dev-signed-url-secret-change-in-production';
+        ? this.config.get<string>('FIREBASE_STORAGE_BUCKET') || ''
+        : this.config.get<string>('AWS_S3_BUCKET') ||
+          this.config.get<string>('S3_BUCKET') ||
+          'cedarvault-objects';
+    this.signedUrlSecret = this.config.getOrThrow<string>('SIGNED_URL_SECRET');
 
-    const rawEncKey =
-      this.config.get<string>('STORAGE_ENCRYPTION_KEY') ||
-      '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    const rawEncKey = this.config.getOrThrow<string>('STORAGE_ENCRYPTION_KEY');
     this.encryptionKey = crypto.createHash('sha256').update(rawEncKey).digest();
 
-    if (this.driver === 's3') {
-      const endpoint = this.config.get<string>('S3_ENDPOINT');
-      const region = this.config.get<string>('S3_REGION') || 'us-east-1';
-      const accessKeyId = this.config.get<string>('S3_ACCESS_KEY_ID') || '';
-      const secretAccessKey = this.config.get<string>('S3_SECRET_ACCESS_KEY') || '';
-      const forcePathStyle = this.config.get<string>('S3_FORCE_PATH_STYLE') === 'true';
+    if (this.driver === 's3' || this.driver === 'r2') {
+      const endpoint =
+        this.config.get<string>('AWS_S3_ENDPOINT') || this.config.get<string>('S3_ENDPOINT');
+      const region =
+        this.config.get<string>('AWS_REGION') || this.config.get<string>('S3_REGION') || 'us-east-1';
+      const accessKeyId =
+        this.config.get<string>('AWS_ACCESS_KEY_ID') || this.config.get<string>('S3_ACCESS_KEY_ID') || '';
+      const secretAccessKey =
+        this.config.get<string>('AWS_SECRET_ACCESS_KEY') ||
+        this.config.get<string>('S3_SECRET_ACCESS_KEY') ||
+        '';
+      const forcePathStyle =
+        String(
+          this.config.get('AWS_S3_FORCE_PATH_STYLE') ?? this.config.get('S3_FORCE_PATH_STYLE') ?? 'false',
+        ) === 'true';
 
       this.s3Client = new S3Client({
         region,
@@ -65,9 +73,11 @@ export class StorageService {
         forcePathStyle,
         credentials: { accessKeyId, secretAccessKey },
       });
-      this.logger.log(`Initialized S3 object storage driver (bucket: ${this.bucket})`);
+      this.logger.log(`Initialized ${this.driver.toUpperCase()} object storage driver (bucket: ${this.bucket})`);
     } else if (this.driver === 'firebase') {
-      this.logger.log(`Initialized Firebase Cloud Storage driver (bucket: ${this.bucket})`);
+      throw new Error(
+        'STORAGE_DRIVER=firebase is not yet implemented for object storage operations. Use "local", "s3", or "r2".',
+      );
     } else {
       fs.mkdirSync(this.localRoot, { recursive: true });
       fs.mkdirSync(path.join(this.localRoot, '_multipart'), { recursive: true });
@@ -98,7 +108,7 @@ export class StorageService {
   async putObject(storageKey: string, buffer: Buffer, mimeType: string): Promise<PutObjectResult> {
     const checksumSha256 = crypto.createHash('sha256').update(buffer).digest('hex');
 
-    if (this.driver === 's3' && this.s3Client) {
+    if ((this.driver === 's3' || this.driver === 'r2') && this.s3Client) {
       await this.s3Client.send(
         new PutObjectCommand({
           Bucket: this.bucket,
@@ -131,7 +141,7 @@ export class StorageService {
   }
 
   async getObjectBuffer(storageKey: string, encryptionIv?: string | null): Promise<Buffer> {
-    if (this.driver === 's3' && this.s3Client) {
+    if ((this.driver === 's3' || this.driver === 'r2') && this.s3Client) {
       const res = await this.s3Client.send(
         new GetObjectCommand({ Bucket: this.bucket, Key: storageKey }),
       );
@@ -160,7 +170,7 @@ export class StorageService {
   }
 
   async deleteObject(storageKey: string): Promise<void> {
-    if (this.driver === 's3' && this.s3Client) {
+    if ((this.driver === 's3' || this.driver === 'r2') && this.s3Client) {
       await this.s3Client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: storageKey }));
       return;
     }
@@ -181,7 +191,7 @@ export class StorageService {
     const ttl = params.ttlSeconds ?? (Number(this.config.get('SIGNED_URL_TTL_SECONDS')) || 300);
     const expiresAtDate = new Date(Date.now() + ttl * 1000);
 
-    if (this.driver === 's3' && this.s3Client) {
+    if ((this.driver === 's3' || this.driver === 'r2') && this.s3Client) {
       const cmd = new GetObjectCommand({
         Bucket: this.bucket,
         Key: params.storageKey,
@@ -217,20 +227,22 @@ export class StorageService {
    * take effect immediately without restarting the API process.
    */
   private resolveLocalApiBase(): string {
-    const candidates = [
-      path.resolve(process.cwd(), 'apps/web/public/api-config.json'),
-      path.resolve(process.cwd(), '../web/public/api-config.json'),
-    ];
-    for (const candidate of candidates) {
-      try {
-        if (fs.existsSync(candidate)) {
-          const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
-          if (typeof parsed?.apiBaseUrl === 'string' && parsed.apiBaseUrl.trim()) {
-            return parsed.apiBaseUrl.trim().replace(/\/api\/v1\/?$/, '');
+    if ((this.config.get<string>('NODE_ENV') || 'development') !== 'production') {
+      const candidates = [
+        path.resolve(process.cwd(), 'apps/web/public/api-config.json'),
+        path.resolve(process.cwd(), '../web/public/api-config.json'),
+      ];
+      for (const candidate of candidates) {
+        try {
+          if (fs.existsSync(candidate)) {
+            const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+            if (typeof parsed?.apiBaseUrl === 'string' && parsed.apiBaseUrl.trim()) {
+              return parsed.apiBaseUrl.trim().replace(/\/api\/v1\/?$/, '');
+            }
           }
+        } catch {
+          // Fall through to configured API_URL
         }
-      } catch {
-        // Fall through to configured API_URL
       }
     }
     return this.config.get<string>('API_URL') || 'http://localhost:4000';
@@ -270,7 +282,7 @@ export class StorageService {
 
   // Multipart Upload Support
   async initiateMultipartUpload(storageKey: string, mimeType: string): Promise<string> {
-    if (this.driver === 's3' && this.s3Client) {
+    if ((this.driver === 's3' || this.driver === 'r2') && this.s3Client) {
       const res = await this.s3Client.send(
         new CreateMultipartUploadCommand({
           Bucket: this.bucket,
@@ -293,7 +305,7 @@ export class StorageService {
     partNumber: number,
     buffer: Buffer,
   ): Promise<string> {
-    if (this.driver === 's3' && this.s3Client) {
+    if ((this.driver === 's3' || this.driver === 'r2') && this.s3Client) {
       const res = await this.s3Client.send(
         new UploadPartCommand({
           Bucket: this.bucket,
@@ -316,7 +328,7 @@ export class StorageService {
     totalChunks: number,
     mimeType: string,
   ): Promise<PutObjectResult> {
-    if (this.driver === 's3' && this.s3Client) {
+    if ((this.driver === 's3' || this.driver === 'r2') && this.s3Client) {
       // For S3, parts would be tracked; in this unified flow we assemble or complete
       const res = await this.s3Client.send(
         new CompleteMultipartUploadCommand({
@@ -349,7 +361,7 @@ export class StorageService {
   }
 
   async abortMultipartUpload(storageKey: string, uploadId: string): Promise<void> {
-    if (this.driver === 's3' && this.s3Client) {
+    if ((this.driver === 's3' || this.driver === 'r2') && this.s3Client) {
       await this.s3Client.send(
         new AbortMultipartUploadCommand({
           Bucket: this.bucket,

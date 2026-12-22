@@ -1,10 +1,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { ShieldAlert, Users, Activity, HardDrive, Link2, CheckCircle, Trash2 } from 'lucide-react';
+import { ShieldAlert, Users, HardDrive, Link2, CheckCircle, Trash2 } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
 import { useToast } from '@/context/toast-context';
 import { apiFetch, formatBytes, formatDate } from '@/lib/api';
+
+const ROLE_LABELS: Record<string, string> = {
+  SUPER_ADMIN: 'Super Admin',
+  ADMIN: 'Admin',
+  STANDARD_USER: 'Member',
+};
 
 export function AdminView() {
   const { user } = useAuth();
@@ -45,20 +51,29 @@ export function AdminView() {
   }, [loadAll]);
 
   if (loading && !overview) {
-    return <div className="p-8 text-sm">Loading administrative telemetry...</div>;
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-12 w-72 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)' }} />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-24 rounded-2xl border" style={{ backgroundColor: 'var(--bg-surface)' }} />
+          ))}
+        </div>
+        <div className="h-64 rounded-2xl border" style={{ backgroundColor: 'var(--bg-surface)' }} />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight">Administration & Governance</h2>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-            System health: <strong style={{ color: 'var(--accent-primary)' }}>{overview?.health?.status}</strong> &bull;
-            Storage driver: <strong>{overview?.storage?.driver}</strong> &bull;
-            Uptime: {overview?.health?.uptimeSeconds}s
-          </p>
-        </div>
+      <div>
+        <h1 className="text-xl font-bold tracking-tight">Administration & Governance</h1>
+        <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+          System health:{' '}
+          <strong style={{ color: 'var(--accent-primary)' }}>{overview?.health?.status || '—'}</strong> &bull;
+          Storage driver: <strong>{overview?.storage?.driver || '—'}</strong> &bull;
+          Uptime: {overview?.health?.uptimeSeconds ?? 0}s
+        </p>
       </div>
 
       {/* System KPIs */}
@@ -69,8 +84,8 @@ export function AdminView() {
               <span>Total Users</span>
               <Users className="h-4 w-4" style={{ color: 'var(--accent-primary)' }} />
             </div>
-            <div className="text-2xl font-bold">{overview.users.total}</div>
-            <div className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+            <div className="text-2xl font-bold tabular-nums">{overview.users.total}</div>
+            <div className="text-[11px] mt-1 tabular-nums" style={{ color: 'var(--text-muted)' }}>
               {overview.users.active} active &bull; {overview.users.suspended} suspended
             </div>
           </div>
@@ -79,8 +94,8 @@ export function AdminView() {
               <span>System Storage</span>
               <HardDrive className="h-4 w-4" style={{ color: 'var(--accent-warm)' }} />
             </div>
-            <div className="text-2xl font-bold">{formatBytes(overview.storage.totalUsedBytes)}</div>
-            <div className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+            <div className="text-2xl font-bold tabular-nums">{formatBytes(overview.storage.totalUsedBytes)}</div>
+            <div className="text-[11px] mt-1 tabular-nums" style={{ color: 'var(--text-muted)' }}>
               of {formatBytes(overview.storage.totalAllocatedBytes)} allocated
             </div>
           </div>
@@ -89,8 +104,8 @@ export function AdminView() {
               <span>Flagged / Reported</span>
               <ShieldAlert className="h-4 w-4" style={{ color: 'var(--accent-danger)' }} />
             </div>
-            <div className="text-2xl font-bold">{overview.files.reported}</div>
-            <div className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+            <div className="text-2xl font-bold tabular-nums">{overview.files.reported}</div>
+            <div className="text-[11px] mt-1 tabular-nums" style={{ color: 'var(--text-muted)' }}>
               {overview.files.total} total files
             </div>
           </div>
@@ -99,13 +114,13 @@ export function AdminView() {
               <span>Active Share Links</span>
               <Link2 className="h-4 w-4" style={{ color: 'var(--accent-amber)' }} />
             </div>
-            <div className="text-2xl font-bold">{overview.sharing.activeLinks}</div>
+            <div className="text-2xl font-bold tabular-nums">{overview.sharing.activeLinks}</div>
           </div>
         </div>
       )}
 
       {/* Sub-tabs */}
-      <div className="flex gap-2 border-b pb-2 overflow-x-auto">
+      <div className="flex gap-2 border-b pb-3 overflow-x-auto">
         {[
           { id: 'users', label: 'Users & Quotas' },
           { id: 'moderation', label: `Moderation (${reported.length})` },
@@ -115,7 +130,7 @@ export function AdminView() {
           <button
             key={t.id}
             onClick={() => setTab(t.id as any)}
-            className="px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors"
             style={{
               backgroundColor: tab === t.id ? 'var(--accent-primary)' : 'var(--bg-subtle)',
               color: tab === t.id ? '#fff' : 'var(--text-primary)',
@@ -129,100 +144,108 @@ export function AdminView() {
       {/* Users Tab */}
       {tab === 'users' && (
         <div className="rounded-2xl border overflow-x-auto" style={{ backgroundColor: 'var(--bg-surface)' }}>
-          <table className="w-full text-xs">
-            <thead className="border-b" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}>
-              <tr>
-                <th className="p-3 text-left">User</th>
-                <th className="p-3 text-left">Role</th>
-                <th className="p-3 text-left">Status</th>
-                <th className="p-3 text-left">Storage Used</th>
-                <th className="p-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td className="p-3">
-                    <div className="font-semibold">{u.name}</div>
-                    <div style={{ color: 'var(--text-muted)' }}>{u.email}</div>
-                  </td>
-                  <td className="p-3">
-                    {user?.role === 'SUPER_ADMIN' && u.id !== user.id ? (
-                      <select
-                        value={u.role.name}
-                        onChange={async (e) => {
-                          await apiFetch(`/admin/users/${u.id}/role`, {
-                            method: 'PATCH',
-                            body: JSON.stringify({ role: e.target.value }),
-                          });
-                          notify('Role updated', 'success');
-                          loadAll();
+          {users.length === 0 ? (
+            <div className="p-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+              No users found.
+            </div>
+          ) : (
+            <table className="w-full text-xs">
+              <thead className="border-b" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}>
+                <tr>
+                  <th className="p-3.5 text-left font-semibold">User</th>
+                  <th className="p-3.5 text-left font-semibold">Role</th>
+                  <th className="p-3.5 text-left font-semibold">Status</th>
+                  <th className="p-3.5 text-left font-semibold">Storage Used</th>
+                  <th className="p-3.5 text-right font-semibold">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {users.map((u) => (
+                  <tr key={u.id} className="cv-row-hover">
+                    <td className="p-3.5">
+                      <div className="font-semibold">{u.name}</div>
+                      <div className="mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                        {u.email}
+                      </div>
+                    </td>
+                    <td className="p-3.5">
+                      {user?.role === 'SUPER_ADMIN' && u.id !== user.id ? (
+                        <select
+                          value={u.role.name}
+                          onChange={async (e) => {
+                            await apiFetch(`/admin/users/${u.id}/role`, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ role: e.target.value }),
+                            });
+                            notify('Role updated', 'success');
+                            loadAll();
+                          }}
+                          className="px-2.5 py-1 rounded-lg border text-xs"
+                          style={{ backgroundColor: 'var(--bg-canvas)' }}
+                        >
+                          <option value="STANDARD_USER">Member</option>
+                          <option value="ADMIN">Admin</option>
+                          <option value="SUPER_ADMIN">Super Admin</option>
+                        </select>
+                      ) : (
+                        <span className="font-medium">{ROLE_LABELS[u.role.name] || u.role.name}</span>
+                      )}
+                    </td>
+                    <td className="p-3.5">
+                      <span
+                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                        style={{
+                          backgroundColor:
+                            u.status === 'ACTIVE' ? 'var(--accent-primary-soft)' : 'var(--accent-danger-soft)',
+                          color: u.status === 'ACTIVE' ? 'var(--accent-primary)' : 'var(--accent-danger)',
                         }}
-                        className="px-2 py-1 rounded-lg border"
-                        style={{ backgroundColor: 'var(--bg-canvas)' }}
                       >
-                        <option value="STANDARD_USER">STANDARD_USER</option>
-                        <option value="ADMIN">ADMIN</option>
-                        <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-                      </select>
-                    ) : (
-                      <span className="font-medium">{u.role.name}</span>
-                    )}
-                  </td>
-                  <td className="p-3">
-                    <span
-                      className="px-2 py-0.5 rounded-full font-semibold"
-                      style={{
-                        backgroundColor:
-                          u.status === 'ACTIVE' ? 'var(--accent-primary-soft)' : 'var(--accent-danger-soft)',
-                        color: u.status === 'ACTIVE' ? 'var(--accent-primary)' : 'var(--accent-danger)',
-                      }}
-                    >
-                      {u.status}
-                    </span>
-                  </td>
-                  <td className="p-3 font-mono">
-                    {u.quota ? `${formatBytes(u.quota.usedBytes)} / ${formatBytes(u.quota.limitBytes)}` : '—'}
-                  </td>
-                  <td className="p-3 text-right space-x-2">
-                    <button
-                      onClick={async () => {
-                        const gb = prompt('New quota limit in GB:', '10');
-                        if (!gb || Number.isNaN(Number(gb))) return;
-                        const bytes = BigInt(Math.round(Number(gb) * 1024 * 1024 * 1024)).toString();
-                        await apiFetch(`/admin/users/${u.id}/quota`, {
-                          method: 'PATCH',
-                          body: JSON.stringify({ limitBytes: bytes }),
-                        });
-                        notify('Quota updated', 'success');
-                        loadAll();
-                      }}
-                      className="px-2.5 py-1 rounded-lg border cursor-pointer"
-                    >
-                      Set Quota
-                    </button>
-                    {u.id !== user?.id && u.role.name !== 'SUPER_ADMIN' && (
+                        {u.status}
+                      </span>
+                    </td>
+                    <td className="p-3.5 font-mono tabular-nums whitespace-nowrap">
+                      {u.quota ? `${formatBytes(u.quota.usedBytes)} / ${formatBytes(u.quota.limitBytes)}` : '—'}
+                    </td>
+                    <td className="p-3.5 text-right whitespace-nowrap space-x-2">
                       <button
                         onClick={async () => {
-                          const next = u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-                          await apiFetch(`/admin/users/${u.id}/status`, {
+                          const gb = prompt('New quota limit in GB:', '10');
+                          if (!gb || Number.isNaN(Number(gb))) return;
+                          const bytes = BigInt(Math.round(Number(gb) * 1024 * 1024 * 1024)).toString();
+                          await apiFetch(`/admin/users/${u.id}/quota`, {
                             method: 'PATCH',
-                            body: JSON.stringify({ status: next }),
+                            body: JSON.stringify({ limitBytes: bytes }),
                           });
-                          notify(`User status set to ${next}`, 'info');
+                          notify('Quota updated', 'success');
                           loadAll();
                         }}
-                        className="px-2.5 py-1 rounded-lg border cursor-pointer"
-                        style={{ color: u.status === 'ACTIVE' ? 'var(--accent-danger)' : 'var(--accent-primary)' }}
+                        className="px-2.5 py-1 rounded-lg border cv-icon-btn"
                       >
-                        {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                        Set Quota
                       </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      {u.id !== user?.id && u.role.name !== 'SUPER_ADMIN' && (
+                        <button
+                          onClick={async () => {
+                            const next = u.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+                            await apiFetch(`/admin/users/${u.id}/status`, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ status: next }),
+                            });
+                            notify(`User status set to ${next}`, 'info');
+                            loadAll();
+                          }}
+                          className="px-2.5 py-1 rounded-lg border cv-icon-btn"
+                          style={{ color: u.status === 'ACTIVE' ? 'var(--accent-danger)' : 'var(--accent-primary)' }}
+                        >
+                          {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
 
@@ -235,14 +258,14 @@ export function AdminView() {
             </div>
           ) : (
             reported.map((f) => (
-              <div key={f.id} className="p-4 flex items-center justify-between gap-4">
-                <div>
-                  <div className="font-semibold text-sm">{f.name}</div>
+              <div key={f.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="font-semibold text-sm truncate">{f.name}</div>
                   <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
                     Owner: {f.owner?.email} &bull; Reason: {f.reportReason || f.scanReport}
                   </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 shrink-0">
                   <button
                     onClick={async () => {
                       await apiFetch(`/admin/reported-files/${f.id}/resolve`, {
@@ -252,7 +275,7 @@ export function AdminView() {
                       notify('Report dismissed', 'success');
                       loadAll();
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cv-icon-btn"
                   >
                     <CheckCircle className="h-3.5 w-3.5" /> Dismiss
                   </button>
@@ -265,7 +288,7 @@ export function AdminView() {
                       notify('File permanently removed', 'info');
                       loadAll();
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-white text-xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-medium hover:opacity-90"
                     style={{ backgroundColor: 'var(--accent-danger)' }}
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Remove File
@@ -280,54 +303,78 @@ export function AdminView() {
       {/* Audit Logs Tab */}
       {tab === 'audit' && (
         <div className="rounded-2xl border overflow-x-auto" style={{ backgroundColor: 'var(--bg-surface)' }}>
-          <table className="w-full text-xs">
-            <thead className="border-b" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-              <tr>
-                <th className="p-3 text-left">Action</th>
-                <th className="p-3 text-left">Actor</th>
-                <th className="p-3 text-left">Target</th>
-                <th className="p-3 text-left">Timestamp</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {logs.map((l) => (
-                <tr key={l.id}>
-                  <td className="p-3 font-mono font-medium">{l.action}</td>
-                  <td className="p-3">{l.user?.email || 'system'}</td>
-                  <td className="p-3">{l.targetName || l.targetId || '—'}</td>
-                  <td className="p-3">{formatDate(l.createdAt)}</td>
+          {logs.length === 0 ? (
+            <div className="p-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+              No audit log entries recorded yet.
+            </div>
+          ) : (
+            <table className="w-full text-xs">
+              <thead className="border-b" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}>
+                <tr>
+                  <th className="p-3.5 text-left font-semibold">Action</th>
+                  <th className="p-3.5 text-left font-semibold">Actor</th>
+                  <th className="p-3.5 text-left font-semibold">Target</th>
+                  <th className="p-3.5 text-left font-semibold">Timestamp</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y">
+                {logs.map((l) => (
+                  <tr key={l.id} className="cv-row-hover">
+                    <td className="p-3.5 font-mono font-medium">{l.action}</td>
+                    <td className="p-3.5">{l.user?.email || 'system'}</td>
+                    <td className="p-3.5">{l.targetName || l.targetId || '—'}</td>
+                    <td className="p-3.5 tabular-nums whitespace-nowrap">{formatDate(l.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
 
       {/* Shares Monitor Tab */}
       {tab === 'shares' && (
         <div className="rounded-2xl border overflow-x-auto" style={{ backgroundColor: 'var(--bg-surface)' }}>
-          <table className="w-full text-xs">
-            <thead className="border-b" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-              <tr>
-                <th className="p-3 text-left">Resource</th>
-                <th className="p-3 text-left">Creator</th>
-                <th className="p-3 text-left">Permission</th>
-                <th className="p-3 text-left">Views / Downloads</th>
-                <th className="p-3 text-left">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {shares.map((s) => (
-                <tr key={s.id}>
-                  <td className="p-3 font-medium">{s.file?.name || s.folder?.name || '—'}</td>
-                  <td className="p-3">{s.createdBy?.email}</td>
-                  <td className="p-3">{s.permission}</td>
-                  <td className="p-3">{s.accessCount} / {s.downloadCount}</td>
-                  <td className="p-3">{s.isRevoked ? 'REVOKED' : 'ACTIVE'}</td>
+          {shares.length === 0 ? (
+            <div className="p-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+              No share links created yet.
+            </div>
+          ) : (
+            <table className="w-full text-xs">
+              <thead className="border-b" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }}>
+                <tr>
+                  <th className="p-3.5 text-left font-semibold">Resource</th>
+                  <th className="p-3.5 text-left font-semibold">Creator</th>
+                  <th className="p-3.5 text-left font-semibold">Permission</th>
+                  <th className="p-3.5 text-left font-semibold">Views / Downloads</th>
+                  <th className="p-3.5 text-left font-semibold">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y">
+                {shares.map((s) => (
+                  <tr key={s.id} className="cv-row-hover">
+                    <td className="p-3.5 font-medium">{s.file?.name || s.folder?.name || '—'}</td>
+                    <td className="p-3.5">{s.createdBy?.email}</td>
+                    <td className="p-3.5">{s.permission}</td>
+                    <td className="p-3.5 tabular-nums">
+                      {s.accessCount} / {s.downloadCount}
+                    </td>
+                    <td className="p-3.5">
+                      <span
+                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                        style={{
+                          backgroundColor: s.isRevoked ? 'var(--accent-danger-soft)' : 'var(--accent-primary-soft)',
+                          color: s.isRevoked ? 'var(--accent-danger)' : 'var(--accent-primary)',
+                        }}
+                      >
+                        {s.isRevoked ? 'REVOKED' : 'ACTIVE'}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
     </div>
